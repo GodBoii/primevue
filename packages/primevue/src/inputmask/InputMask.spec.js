@@ -1,3 +1,4 @@
+import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import InputMask from './InputMask.vue';
 
@@ -19,6 +20,34 @@ describe('InputMask.vue', () => {
         await wrapper.vm.onInput(event);
 
         expect(wrapper.emitted()['update:modelValue'][0]).toEqual(['1']);
+    });
+
+    it.each([null, ''])('clears the unmasked value when the model is reset to %j', async (emptyValue) => {
+        vi.useFakeTimers();
+        const wrapper = mount(InputMask, {
+            props: {
+                modelValue: '',
+                mask: '99-999',
+                unmask: true
+            }
+        });
+
+        try {
+            await wrapper.setProps({ modelValue: '12345' });
+            vi.advanceTimersByTime(10);
+            await nextTick();
+            expect(wrapper.find('input').element.value).toBe('12-345');
+            const previousUpdates = wrapper.emitted('update:modelValue')?.length ?? 0;
+
+            await wrapper.setProps({ modelValue: emptyValue });
+            vi.advanceTimersByTime(10);
+            await nextTick();
+            expect(wrapper.find('input').element.value).toBe('');
+            expect(wrapper.emitted('update:modelValue')?.slice(previousUpdates)).toEqual([['']]);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
     });
 
     it('keydown event', async () => {
